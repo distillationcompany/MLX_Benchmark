@@ -12,6 +12,17 @@ quản lý riêng, tải xuống và tái sử dụng mô hình, tiến độ th
 đầu ra mô hình có thể kiểm tra, Profile ID có thể so sánh, kết quả JSON và bộ
 kiểm thử chuẩn có thể tái lập.
 
+## Tải xuống
+
+[Tải MLX-VLM Benchmark 1.5 cho Mac Apple Silicon](https://github.com/distillationcompany/MLX_Benchmark/releases/download/v1.5/MLX-VLM-Benchmark-1.5.dmg)
+
+Mở DMG, kéo **MLX-VLM Benchmark** vào **Applications**, sau đó khởi chạy từ thư
+mục ứng dụng. Bản xem trước Giai đoạn 1 này được ký ad-hoc nhưng chưa được Apple
+công chứng vì dự án hiện chưa có thông tin xác thực Developer ID. macOS có thể
+yêu cầu phê duyệt rõ ràng trong **Cài đặt hệ thống > Quyền riêng tư & Bảo mật**.
+Nếu không muốn phê duyệt một App chưa được công chứng, hãy build từ mã nguồn hoặc
+chờ bản phát hành đã được công chứng.
+
 ## Vì sao chúng tôi xây dựng công cụ này
 
 Trên khắp thế giới, ngày càng nhiều công ty yêu cầu nhân viên viết tài liệu nhanh

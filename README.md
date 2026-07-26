@@ -12,6 +12,17 @@ Phase 1 provides the native benchmark interface, managed local MLX environment,
 model download and reuse, live progress, inspectable model output, comparable
 profile IDs, JSON results, and a reproducible standard suite.
 
+## Download
+
+[Download MLX-VLM Benchmark 1.5 for Apple Silicon Mac](https://github.com/distillationcompany/MLX_Benchmark/releases/download/v1.5/MLX-VLM-Benchmark-1.5.dmg)
+
+Open the DMG, drag **MLX-VLM Benchmark** to **Applications**, and launch it from
+there. This Phase 1 preview is ad-hoc signed but not yet Apple-notarized because
+the project does not currently have Developer ID credentials. macOS may require
+explicit approval under **System Settings > Privacy & Security**. Users who do
+not want to approve an unnotarized App should build from source or wait for a
+notarized release.
+
 ## Why we built this
 
 Across the world, more companies are asking employees to document faster,

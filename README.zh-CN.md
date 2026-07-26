@@ -11,6 +11,16 @@ MLX-VLM Benchmark 是一款原生 SwiftUI 应用，用于比较不同 MLX
 实时进度、可检查的模型输出、可比较的 Profile ID、JSON 结果，以及可复现的
 标准测试套件。
 
+## 下载
+
+[下载适用于 Apple Silicon Mac 的 MLX-VLM Benchmark 1.5](https://github.com/distillationcompany/MLX_Benchmark/releases/download/v1.5/MLX-VLM-Benchmark-1.5.dmg)
+
+打开 DMG，将 **MLX-VLM Benchmark** 拖入 **Applications**，然后从应用程序
+文件夹启动。目前的第一阶段预览版使用 ad-hoc 签名，但由于项目暂时没有
+Developer ID 凭据，尚未经过 Apple 公证。macOS 可能要求用户前往
+**系统设置 > 隐私与安全性**明确批准。若不希望批准未经公证的应用，请从源码
+自行构建，或等待后续公证版本。
+
 ## 为什么我们要做这个工具
 
 在世界各地，越来越多公司开始要求员工加速写文档，把做事的方法、踩过的坑，

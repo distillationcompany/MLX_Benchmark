@@ -11,6 +11,17 @@ IAA 게임／업무 스크린샷 5개와 가상의 사용자 확보 스프레드
 재사용, 실시간 진행 상황, 검토 가능한 모델 출력, 비교 가능한 Profile ID,
 JSON 결과, 재현 가능한 표준 스위트를 제공합니다.
 
+## 다운로드
+
+[Apple Silicon Mac용 MLX-VLM Benchmark 1.5 다운로드](https://github.com/distillationcompany/MLX_Benchmark/releases/download/v1.5/MLX-VLM-Benchmark-1.5.dmg)
+
+DMG를 열고 **MLX-VLM Benchmark**를 **Applications**로 드래그한 다음,
+응용 프로그램 폴더에서 실행하십시오. 이 1단계 프리뷰는 ad-hoc 서명되었지만
+프로젝트에 Developer ID 자격 증명이 없어 아직 Apple 공증을 받지 않았습니다.
+macOS의 **시스템 설정 > 개인정보 보호 및 보안**에서 명시적인 승인이 필요할 수
+있습니다. 공증되지 않은 App을 승인하고 싶지 않다면 소스에서 직접 빌드하거나
+공증된 릴리스를 기다려 주십시오.
+
 ## 이 도구를 만든 이유
 
 전 세계적으로 직원에게 더 빠르게 문서를 작성하고, 업무 방식과 시행착오,

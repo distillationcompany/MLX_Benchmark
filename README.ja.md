@@ -12,6 +12,18 @@ MLX-VLM Benchmark は、Apple Silicon Mac 上で MLX ビジョン言語モデル
 モデルのダウンロードと再利用、リアルタイム進捗、検証可能なモデル出力、
 比較可能な Profile ID、JSON 結果、再現可能な標準スイートを提供します。
 
+## ダウンロード
+
+[Apple Silicon Mac 用 MLX-VLM Benchmark 1.5 をダウンロード](https://github.com/distillationcompany/MLX_Benchmark/releases/download/v1.5/MLX-VLM-Benchmark-1.5.dmg)
+
+DMG を開き、**MLX-VLM Benchmark** を **Applications** へドラッグして、
+アプリケーションフォルダから起動してください。このフェーズ 1 プレビューは
+ad-hoc 署名済みですが、プロジェクトに Developer ID 認証情報がないため、
+まだ Apple の公証を受けていません。macOS の
+**システム設定 > プライバシーとセキュリティ**で明示的な許可が必要になる場合が
+あります。未公証 App を許可したくない場合は、ソースからビルドするか、
+公証済みリリースをお待ちください。
+
 ## このツールを作った理由
 
 世界中で、従業員に文書作成を加速させ、仕事の進め方や失敗から得た学び、
