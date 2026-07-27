@@ -17,11 +17,7 @@ MLX-VLM Benchmark 是一款原生 SwiftUI 應用程式，用於比較不同 MLX
 
 ## 下載
 
-[下載目前可用的預先構建 App（v1.5，適用於 Apple Silicon Mac）](https://github.com/distillationcompany/MLX_Benchmark/releases/download/v1.5/MLX-VLM-Benchmark-1.5.dmg)
-
-最新原始碼版本為 **v1.6**。在 v1.6 DMG 發佈之前，如需使用下文介紹的模型常駐
-Standard Suite，請從原始碼構建。現有 v1.5 DMG 會繼續作為上一版預先構建
-預覽提供。
+[下載適用於 Apple Silicon Mac 的 MLX-VLM Benchmark 1.6](https://github.com/distillationcompany/MLX_Benchmark/releases/download/v1.6/MLX-VLM-Benchmark-1.6.dmg)
 
 開啟 DMG，將 **MLX-VLM Benchmark** 拖入 **Applications**，然後從應用程式
 資料夾啟動。目前的第一階段預覽版使用 ad-hoc 簽署，但由於專案暫時沒有

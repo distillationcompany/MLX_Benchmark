@@ -19,11 +19,7 @@ vẫn có lượt làm nóng, lượt đo, điểm số, đầu ra mô hình và
 
 ## Tải xuống
 
-[Tải App dựng sẵn hiện có (v1.5 cho Mac Apple Silicon)](https://github.com/distillationcompany/MLX_Benchmark/releases/download/v1.5/MLX-VLM-Benchmark-1.5.dmg)
-
-Mã nguồn mới nhất là **v1.6**. Cho đến khi DMG v1.6 được phát hành, hãy build từ
-mã nguồn để sử dụng Standard Suite với mô hình thường trú được mô tả bên dưới.
-DMG v1.5 hiện tại vẫn được cung cấp như bản xem trước dựng sẵn trước đó.
+[Tải MLX-VLM Benchmark 1.6 cho Mac Apple Silicon](https://github.com/distillationcompany/MLX_Benchmark/releases/download/v1.6/MLX-VLM-Benchmark-1.6.dmg)
 
 Mở DMG, kéo **MLX-VLM Benchmark** vào **Applications**, sau đó khởi chạy từ thư
 mục ứng dụng. Bản xem trước Giai đoạn 1 này được ký ad-hoc nhưng chưa được Apple

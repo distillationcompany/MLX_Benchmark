@@ -19,11 +19,7 @@ MLX-VLM Benchmark は、Apple Silicon Mac 上で MLX ビジョン言語モデル
 
 ## ダウンロード
 
-[現在のビルド済み App（v1.5、Apple Silicon Mac 用）をダウンロード](https://github.com/distillationcompany/MLX_Benchmark/releases/download/v1.5/MLX-VLM-Benchmark-1.5.dmg)
-
-最新ソースは **v1.6** です。v1.6 DMG が公開されるまでは、以下の常駐モデル型
-Standard Suite を利用する場合、ソースからビルドしてください。既存の v1.5
-DMG は、以前のビルド済みプレビューとして引き続き提供されます。
+[Apple Silicon Mac 用 MLX-VLM Benchmark 1.6 をダウンロード](https://github.com/distillationcompany/MLX_Benchmark/releases/download/v1.6/MLX-VLM-Benchmark-1.6.dmg)
 
 DMG を開き、**MLX-VLM Benchmark** を **Applications** へドラッグして、
 アプリケーションフォルダから起動してください。このフェーズ 1 プレビューは

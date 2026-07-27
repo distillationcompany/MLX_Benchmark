@@ -19,11 +19,7 @@ still receives its own warm-up, measured passes, score, output, and JSON result.
 
 ## Download
 
-[Download the current prebuilt App (v1.5) for Apple Silicon Mac](https://github.com/distillationcompany/MLX_Benchmark/releases/download/v1.5/MLX-VLM-Benchmark-1.5.dmg)
-
-The latest source is **v1.6**. Until a v1.6 DMG is published, build from source
-to use the persistent-model Standard Suite described below. The existing v1.5
-DMG remains available as the previous prebuilt preview.
+[Download MLX-VLM Benchmark 1.6 for Apple Silicon Mac](https://github.com/distillationcompany/MLX_Benchmark/releases/download/v1.6/MLX-VLM-Benchmark-1.6.dmg)
 
 Open the DMG, drag **MLX-VLM Benchmark** to **Applications**, and launch it from
 there. This Phase 1 preview is ad-hoc signed but not yet Apple-notarized because

@@ -18,11 +18,7 @@ JSON 결과는 계속 개별적으로 기록됩니다.
 
 ## 다운로드
 
-[현재 제공되는 사전 빌드 App(v1.5, Apple Silicon Mac용) 다운로드](https://github.com/distillationcompany/MLX_Benchmark/releases/download/v1.5/MLX-VLM-Benchmark-1.5.dmg)
-
-최신 소스 버전은 **v1.6**입니다. v1.6 DMG가 배포되기 전까지 아래의 상주 모델
-Standard Suite를 사용하려면 소스에서 빌드하십시오. 기존 v1.5 DMG는 이전
-사전 빌드 프리뷰로 계속 제공됩니다.
+[Apple Silicon Mac용 MLX-VLM Benchmark 1.6 다운로드](https://github.com/distillationcompany/MLX_Benchmark/releases/download/v1.6/MLX-VLM-Benchmark-1.6.dmg)
 
 DMG를 열고 **MLX-VLM Benchmark**를 **Applications**로 드래그한 다음,
 응용 프로그램 폴더에서 실행하십시오. 이 1단계 프리뷰는 ad-hoc 서명되었지만
