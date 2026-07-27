@@ -3,9 +3,15 @@
 Acceptance was run on 2026-07-26 on an Apple M2 Max Mac with 32 GB unified
 memory and macOS 26.5.2.
 
-## Version 1.5 standard-suite and installation checks
+## Version 1.6 persistent-suite and installation checks
 
-- App version: 1.5, build 6.
+- App version: 1.6, build 7.
+- Standard Suite starts one Python worker for all ten samples.
+- The selected model loads into unified memory exactly once.
+- Samples 2 through 10 explicitly report `model_load_reused: true`.
+- Temporary MLX caches are cleared between samples without releasing the
+  resident model weights.
+- Suite JSON schema 2 records one model load and nine model reuses.
 - The primary Run Standard Suite / Prepare Engine control is directly below
   the model selection card.
 - Default benchmark scope is Standard Suite · 10.
@@ -87,7 +93,7 @@ Observed:
 - Leaderboard eligibility: eligible.
 - Peak MLX memory: 2.35 GB.
 
-## Complete 10-sample queue smoke test
+## Complete persistent 10-sample queue smoke test
 
 The production backend was run offline against the complete fixed sample order
 with the installed Qwen2-VL 2B model. This compatibility smoke used one measured
@@ -97,9 +103,33 @@ without replacing the formal default profile.
 - Image inputs returned valid result events: 5/5.
 - Spreadsheet dashboard inputs returned valid result events: 5/5.
 - Source-kind metadata matched every queued artifact: 10/10.
-- Final status: `STANDARD_SUITE_SMOKE_PASS 10/10`.
+- Python worker processes used: 1.
+- Model weight loads: 1.
+- Resident-model reuses: 9.
+- First result recorded the actual model load; results 2–10 recorded a zero
+  load time with `model_load_reused: true`.
+- Backend result schema: 4.
+- Final status:
+  `PERSISTENT_SUITE_PASS loads=1 reuses=9 results=10 elapsed=51.30s`.
 - The App's formal defaults remain one warm-up, three measured passes, and 256
   output tokens per sample.
+
+## Packaged App default-profile run
+
+The version 1.6 App Bundle completed the Standard Suite through the SwiftUI
+Run Standard Suite action with the installed Qwen2-VL 2B model.
+
+- Warm-up: enabled independently for every sample.
+- Measured passes: 3 per sample, 30 total.
+- Maximum output tokens: 256.
+- Samples completed: 10/10.
+- Backend child processes: 1.
+- Model load time: 0.49 seconds on the first sample.
+- Model load time on samples 2–10: 0 seconds.
+- Persistent model metadata: 1 load and 9 reuses.
+- Aggregate score: 141.65.
+- Suite Profile ID: `2749c816ce6b1510`.
+- Suite leaderboard eligibility: eligible.
 
 ## Bundle and regression checks
 

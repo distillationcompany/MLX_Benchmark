@@ -12,9 +12,18 @@ quản lý riêng, tải xuống và tái sử dụng mô hình, tiến độ th
 đầu ra mô hình có thể kiểm tra, Profile ID có thể so sánh, kết quả JSON và bộ
 kiểm thử chuẩn có thể tái lập.
 
+Phiên bản 1.6 chạy toàn bộ Standard Suite bằng một Python worker hoạt động liên
+tục. Mô hình được chọn chỉ được nạp một lần vào bộ nhớ hợp nhất, được tái sử dụng
+cho 9 mẫu còn lại và chỉ được giải phóng sau khi bộ kiểm thử hoàn tất. Mỗi mẫu
+vẫn có lượt làm nóng, lượt đo, điểm số, đầu ra mô hình và kết quả JSON riêng.
+
 ## Tải xuống
 
-[Tải MLX-VLM Benchmark 1.5 cho Mac Apple Silicon](https://github.com/distillationcompany/MLX_Benchmark/releases/download/v1.5/MLX-VLM-Benchmark-1.5.dmg)
+[Tải App dựng sẵn hiện có (v1.5 cho Mac Apple Silicon)](https://github.com/distillationcompany/MLX_Benchmark/releases/download/v1.5/MLX-VLM-Benchmark-1.5.dmg)
+
+Mã nguồn mới nhất là **v1.6**. Cho đến khi DMG v1.6 được phát hành, hãy build từ
+mã nguồn để sử dụng Standard Suite với mô hình thường trú được mô tả bên dưới.
+DMG v1.5 hiện tại vẫn được cung cấp như bản xem trước dựng sẵn trước đó.
 
 Mở DMG, kéo **MLX-VLM Benchmark** vào **Applications**, sau đó khởi chạy từ thư
 mục ứng dụng. Bản xem trước Giai đoạn 1 này được ký ad-hoc nhưng chưa được Apple
@@ -211,7 +220,7 @@ Artifacts/MLX-VLM Benchmark.app
 Ảnh đĩa được tạo tại:
 
 ```text
-Artifacts/MLX-VLM-Benchmark-1.5.dmg
+Artifacts/MLX-VLM-Benchmark-1.6.dmg
 ```
 
 Bản build mặc định chỉ được ký ad-hoc để thử nghiệm cục bộ. Phát hành công khai
@@ -278,6 +287,12 @@ Mỗi mẫu báo cáo thời gian tải mô hình, thông lượng Prefill, thô
 thời gian đến Token đầu tiên, tổng thời gian đo, bộ nhớ MLX đỉnh và
 MLX Work Index 1.1. Trang kết quả cũng lưu nguyên văn diễn giải của mô hình như
 bằng chứng có thể kiểm tra; nội dung đó không được coi là sự thật đã xác minh.
+
+Trong v1.6, toàn bộ bộ kiểm thử chạy trong một tiến trình Python. Kết quả đầu
+tiên ghi thời gian nạp mô hình thực tế, còn các mẫu 2–10 hiển thị **Reused** cho
+trọng số thường trú. JSON của bộ kiểm thử dùng schema 2 và ghi một lần nạp cùng
+chín lần tái sử dụng mô hình. Vì giao thức thực thi này làm thay đổi Suite
+Profile ID, chỉ so sánh các thiết bị khi Profile ID hiển thị giống nhau.
 
 Kết quả và mô hình được lưu bên ngoài kho mã nguồn:
 

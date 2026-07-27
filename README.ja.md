@@ -12,9 +12,18 @@ MLX-VLM Benchmark は、Apple Silicon Mac 上で MLX ビジョン言語モデル
 モデルのダウンロードと再利用、リアルタイム進捗、検証可能なモデル出力、
 比較可能な Profile ID、JSON 結果、再現可能な標準スイートを提供します。
 
+バージョン 1.6 では、一つの常駐 Python ワーカーで Standard Suite 全体を
+実行します。選択したモデルは統合メモリへ一度だけ読み込まれ、残り 9 サンプルで
+再利用され、スイート完了後に解放されます。各サンプルのウォームアップ、計測、
+スコア、モデル出力、JSON 結果は引き続き個別に記録されます。
+
 ## ダウンロード
 
-[Apple Silicon Mac 用 MLX-VLM Benchmark 1.5 をダウンロード](https://github.com/distillationcompany/MLX_Benchmark/releases/download/v1.5/MLX-VLM-Benchmark-1.5.dmg)
+[現在のビルド済み App（v1.5、Apple Silicon Mac 用）をダウンロード](https://github.com/distillationcompany/MLX_Benchmark/releases/download/v1.5/MLX-VLM-Benchmark-1.5.dmg)
+
+最新ソースは **v1.6** です。v1.6 DMG が公開されるまでは、以下の常駐モデル型
+Standard Suite を利用する場合、ソースからビルドしてください。既存の v1.5
+DMG は、以前のビルド済みプレビューとして引き続き提供されます。
 
 DMG を開き、**MLX-VLM Benchmark** を **Applications** へドラッグして、
 アプリケーションフォルダから起動してください。このフェーズ 1 プレビューは
@@ -207,7 +216,7 @@ Artifacts/MLX-VLM Benchmark.app
 生成されるディスクイメージ：
 
 ```text
-Artifacts/MLX-VLM-Benchmark-1.5.dmg
+Artifacts/MLX-VLM-Benchmark-1.6.dmg
 ```
 
 デフォルトビルドの ad-hoc 署名はローカルテスト専用です。インターネットで
@@ -276,6 +285,12 @@ Git で追跡しないでください。
 最初の Token までの時間、総計測時間、MLX ピークメモリ、MLX Work Index 1.1
 を報告します。結果画面にはモデルの出力原文も検証可能な証拠として保持され、
 確認済みの事実として扱われることはありません。
+
+v1.6 では、スイート全体を一つの Python プロセスで実行します。最初の結果には
+実際のモデル読み込み時間が記録され、サンプル 2〜10 の常駐モデル重みには
+**Reused** と表示されます。スイート JSON は schema 2 を使用し、モデル読み込み
+1 回と再利用 9 回を記録します。この実行プロトコルにより Suite Profile ID が
+変わるため、表示された Profile ID が一致する端末のみを比較してください。
 
 結果とモデルはリポジトリ外に保存されます。
 

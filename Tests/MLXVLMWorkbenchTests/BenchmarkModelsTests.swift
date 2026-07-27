@@ -5,10 +5,13 @@ final class BenchmarkModelsTests: XCTestCase {
     func testBackendResultSchemaDecodes() throws {
         let json = """
         {
-          "schema_version": 3,
+          "schema_version": 4,
           "timestamp": "2026-07-26T09:02:43+00:00",
           "model_id": "mlx-community/Qwen2-VL-2B-Instruct-4bit",
           "model_load_seconds": 1.25,
+          "model_load_reused": false,
+          "suite_item_index": 1,
+          "suite_item_count": 10,
           "warmup_enabled": true,
           "requested_runs": 1,
           "max_tokens": 8,
@@ -67,7 +70,9 @@ final class BenchmarkModelsTests: XCTestCase {
         """
 
         let result = try JSONDecoder().decode(BenchmarkResult.self, from: Data(json.utf8))
-        XCTAssertEqual(result.schemaVersion, 3)
+        XCTAssertEqual(result.schemaVersion, 4)
+        XCTAssertEqual(result.modelLoadReused, false)
+        XCTAssertEqual(result.suiteItemIndex, 1)
         XCTAssertEqual(result.input?.kind, .spreadsheet)
         XCTAssertEqual(result.input?.sourceSHA256, "sourcehash")
         XCTAssertEqual(result.system.chip, "arm64")
@@ -76,17 +81,29 @@ final class BenchmarkModelsTests: XCTestCase {
         XCTAssertEqual(result.score?.total, 88.5)
         XCTAssertEqual(result.score?.profileID, "0123456789abcdef")
 
+        let reusedJSON = json
+            .replacingOccurrences(of: "\"model_load_seconds\": 1.25", with: "\"model_load_seconds\": 0.0")
+            .replacingOccurrences(of: "\"model_load_reused\": false", with: "\"model_load_reused\": true")
+            .replacingOccurrences(of: "\"suite_item_index\": 1", with: "\"suite_item_index\": 2")
+        let reusedResult = try JSONDecoder().decode(
+            BenchmarkResult.self,
+            from: Data(reusedJSON.utf8)
+        )
         let suite = BenchmarkSuiteResult.make(
-            results: Array(repeating: result, count: 10),
+            results: [result] + Array(repeating: reusedResult, count: 9),
             modelID: result.modelID,
             timestamp: "2026-07-26T10:00:00Z"
         )
+        XCTAssertEqual(suite.schemaVersion, 2)
         XCTAssertEqual(suite.sampleCount, 10)
         XCTAssertEqual(suite.totalMeasuredPasses, 10)
         XCTAssertEqual(suite.aggregateScore, 88.5)
         XCTAssertEqual(suite.spreadsheetScore, 88.5)
         XCTAssertNil(suite.imageScore)
         XCTAssertTrue(suite.leaderboardEligible)
+        XCTAssertTrue(suite.persistentModelSession)
+        XCTAssertEqual(suite.modelLoadCount, 1)
+        XCTAssertEqual(suite.modelReuseCount, 9)
         XCTAssertEqual(suite.profileID.count, 16)
     }
 

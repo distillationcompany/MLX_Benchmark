@@ -11,9 +11,18 @@ IAA 게임／업무 스크린샷 5개와 가상의 사용자 확보 스프레드
 재사용, 실시간 진행 상황, 검토 가능한 모델 출력, 비교 가능한 Profile ID,
 JSON 결과, 재현 가능한 표준 스위트를 제공합니다.
 
+버전 1.6은 하나의 지속 실행 Python worker로 전체 Standard Suite를 처리합니다.
+선택한 모델은 통합 메모리에 한 번만 로드되고 나머지 9개 샘플에서 재사용되며,
+스위트가 끝난 뒤에만 해제됩니다. 각 샘플의 워밍업, 측정, 점수, 모델 출력,
+JSON 결과는 계속 개별적으로 기록됩니다.
+
 ## 다운로드
 
-[Apple Silicon Mac용 MLX-VLM Benchmark 1.5 다운로드](https://github.com/distillationcompany/MLX_Benchmark/releases/download/v1.5/MLX-VLM-Benchmark-1.5.dmg)
+[현재 제공되는 사전 빌드 App(v1.5, Apple Silicon Mac용) 다운로드](https://github.com/distillationcompany/MLX_Benchmark/releases/download/v1.5/MLX-VLM-Benchmark-1.5.dmg)
+
+최신 소스 버전은 **v1.6**입니다. v1.6 DMG가 배포되기 전까지 아래의 상주 모델
+Standard Suite를 사용하려면 소스에서 빌드하십시오. 기존 v1.5 DMG는 이전
+사전 빌드 프리뷰로 계속 제공됩니다.
 
 DMG를 열고 **MLX-VLM Benchmark**를 **Applications**로 드래그한 다음,
 응용 프로그램 폴더에서 실행하십시오. 이 1단계 프리뷰는 ad-hoc 서명되었지만
@@ -202,7 +211,7 @@ Artifacts/MLX-VLM Benchmark.app
 생성되는 디스크 이미지:
 
 ```text
-Artifacts/MLX-VLM-Benchmark-1.5.dmg
+Artifacts/MLX-VLM-Benchmark-1.6.dmg
 ```
 
 기본 빌드의 ad-hoc 서명은 로컬 테스트 전용입니다. 인터넷을 통한 공개 배포에는
@@ -268,6 +277,12 @@ git ls-files
 각 샘플은 모델 로드 시간, Prefill 처리량, Decode 처리량, 첫 Token까지의 시간,
 총 측정 시간, MLX 최대 메모리, MLX Work Index 1.1을 보고합니다. 결과 화면은
 모델의 원문 해석도 검토 가능한 증거로 보존하며, 이를 검증된 사실로 취급하지 않습니다.
+
+v1.6에서는 전체 스위트가 하나의 Python 프로세스에서 실행됩니다. 첫 번째 결과는
+실제 모델 로드 시간을 기록하고, 2~10번째 샘플은 상주 가중치에 **Reused**를
+표시합니다. 스위트 JSON은 schema 2를 사용하며 모델 로드 1회와 재사용 9회를
+기록합니다. 이 실행 프로토콜은 Suite Profile ID를 변경하므로 표시된 Profile ID가
+일치하는 장치끼리만 비교하십시오.
 
 결과와 모델은 저장소 외부에 보관됩니다.
 

@@ -13,8 +13,8 @@ test -f "$app_dir/Contents/Resources/THIRD_PARTY_NOTICES.md"
 
 plutil -lint "$app_dir/Contents/Info.plist"
 test "$(/usr/libexec/PlistBuddy -c 'Print :LSMinimumSystemVersion' "$app_dir/Contents/Info.plist")" = "14.0"
-test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$app_dir/Contents/Info.plist")" = "1.5"
-test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$app_dir/Contents/Info.plist")" = "6"
+test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$app_dir/Contents/Info.plist")" = "1.6"
+test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$app_dir/Contents/Info.plist")" = "7"
 test "$(file "$app_dir/Contents/MacOS/MLXVLMWorkbench" | grep -c 'arm64')" -ge 1
 codesign --verify --deep --strict --verbose=2 "$app_dir"
 "$app_dir/Contents/Resources/bin/uv" --version

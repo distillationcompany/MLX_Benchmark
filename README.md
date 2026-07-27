@@ -12,9 +12,18 @@ Phase 1 provides the native benchmark interface, managed local MLX environment,
 model download and reuse, live progress, inspectable model output, comparable
 profile IDs, JSON results, and a reproducible standard suite.
 
+Version 1.6 runs the complete Standard Suite through one persistent Python
+worker. The selected model is loaded into unified memory once, reused for the
+remaining nine samples, and released only after the suite finishes. Each sample
+still receives its own warm-up, measured passes, score, output, and JSON result.
+
 ## Download
 
-[Download MLX-VLM Benchmark 1.5 for Apple Silicon Mac](https://github.com/distillationcompany/MLX_Benchmark/releases/download/v1.5/MLX-VLM-Benchmark-1.5.dmg)
+[Download the current prebuilt App (v1.5) for Apple Silicon Mac](https://github.com/distillationcompany/MLX_Benchmark/releases/download/v1.5/MLX-VLM-Benchmark-1.5.dmg)
+
+The latest source is **v1.6**. Until a v1.6 DMG is published, build from source
+to use the persistent-model Standard Suite described below. The existing v1.5
+DMG remains available as the previous prebuilt preview.
 
 Open the DMG, drag **MLX-VLM Benchmark** to **Applications**, and launch it from
 there. This Phase 1 preview is ad-hoc signed but not yet Apple-notarized because
@@ -210,7 +219,7 @@ Artifacts/MLX-VLM Benchmark.app
 The generated image is:
 
 ```text
-Artifacts/MLX-VLM-Benchmark-1.5.dmg
+Artifacts/MLX-VLM-Benchmark-1.6.dmg
 ```
 
 The default build is ad-hoc signed for local testing only. Public Internet
@@ -279,6 +288,12 @@ Each sample reports model load time, prefill throughput, decode throughput, time
 to first token, total measured time, MLX peak memory, and MLX Work Index 1.1.
 The result view also preserves the model's verbatim interpretation as
 inspectable evidence; it is not treated as verified ground truth.
+
+In v1.6, the complete suite runs in one Python process. The first result records
+the actual model load time, while samples 2–10 report **Reused** for the
+resident weights. The suite JSON uses schema 2 and records one model load plus
+nine model reuses. Because this execution protocol changes the Suite Profile
+ID, compare devices only when their displayed Profile IDs match.
 
 Results and models are stored outside the repository:
 

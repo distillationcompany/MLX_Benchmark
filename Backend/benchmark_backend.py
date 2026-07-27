@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""MLX-VLM Benchmark 1.5 backend.
+"""MLX-VLM Benchmark 1.6 backend.
 
 Writes newline-delimited JSON events to stdout so the SwiftUI application can
-display deterministic progress and retain a machine-readable result.
+display deterministic progress and retain machine-readable results. Standard
+suites keep one Python process and one resident model for every queued sample.
 """
 
 from __future__ import annotations
@@ -64,8 +65,15 @@ class NullWriter(io.TextIOBase):
 
 
 class DownloadTracker:
-    def __init__(self, total_bytes: int) -> None:
+    def __init__(
+        self,
+        total_bytes: int,
+        progress_start: float = 0.08,
+        progress_span: float = 0.42,
+    ) -> None:
         self.total_bytes = max(total_bytes, 1)
+        self.progress_start = progress_start
+        self.progress_span = progress_span
         self.downloaded_bytes = 0
         self.started = time.monotonic()
         self.last_emit = 0.0
@@ -89,7 +97,7 @@ class DownloadTracker:
             speed = downloaded / elapsed
         status(
             f"Downloading model: {format_bytes(downloaded)} of {format_bytes(self.total_bytes)}",
-            0.08 + ratio * 0.42,
+            self.progress_start + ratio * self.progress_span,
             "Model download",
             download_progress=ratio,
             downloaded_bytes=downloaded,
@@ -152,7 +160,8 @@ def complete_cached_snapshot(model_id: str) -> Path | None:
     return None
 
 
-def ensure_model_available(model_id: str) -> str:
+def ensure_model_available(model_id: str, suite_mode: bool = False) -> str:
+    model_ready_progress = 0.12 if suite_mode else 0.50
     model_path = Path(model_id).expanduser()
     if model_path.exists():
         emit("log", message=f"Using local model at {model_path.resolve()}")
@@ -167,7 +176,11 @@ def ensure_model_available(model_id: str) -> str:
                 "No network request or duplicate download is required."
             ),
         )
-        status("Model is installed locally. No download required.", 0.50, "Model loading")
+        status(
+            "Model is installed locally. No download required.",
+            model_ready_progress,
+            "Model loading",
+        )
         return str(cached_snapshot)
 
     from huggingface_hub import snapshot_download
@@ -201,7 +214,7 @@ def ensure_model_available(model_id: str) -> str:
 
     status(
         "Local model is missing or incomplete. Checking only the remaining files…",
-        0.05,
+        0.03 if suite_mode else 0.05,
         "Model download",
     )
     ProgressTqdm.tracker = None
@@ -219,7 +232,11 @@ def ensure_model_available(model_id: str) -> str:
             "log",
             message=f"Model cache ready ({format_bytes(total_model_bytes)}). No download required.",
         )
-        status("Model files are already available locally.", 0.50, "Model loading")
+        status(
+            "Model files are already available locally.",
+            model_ready_progress,
+            "Model loading",
+        )
     else:
         emit(
             "log",
@@ -229,7 +246,11 @@ def ensure_model_available(model_id: str) -> str:
                 f"{sum(item.will_download for item in plan)} files."
             ),
         )
-        tracker = DownloadTracker(download_bytes)
+        tracker = DownloadTracker(
+            download_bytes,
+            progress_start=0.03 if suite_mode else 0.08,
+            progress_span=0.08 if suite_mode else 0.42,
+        )
         ProgressTqdm.tracker = tracker
         tracker.update(0, force=True)
         snapshot_download(
@@ -369,52 +390,116 @@ def build_score(
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Benchmark an MLX vision-language model.")
     parser.add_argument("--model", required=True)
-    parser.add_argument("--image", required=True)
+    input_group = parser.add_mutually_exclusive_group(required=True)
+    input_group.add_argument("--image")
+    input_group.add_argument("--suite-manifest-json")
     parser.add_argument("--source")
     parser.add_argument("--source-kind", choices=("image", "spreadsheet"), default="image")
     parser.add_argument("--input-label", default="Benchmark input")
-    parser.add_argument("--prompt", required=True)
+    parser.add_argument("--prompt")
     parser.add_argument("--runs", type=int, default=3)
     parser.add_argument("--max-tokens", type=int, default=128)
     parser.add_argument("--warmup", choices=("true", "false"), default="true")
     return parser.parse_args()
 
 
-def run() -> int:
-    args = parse_args()
-    image_path = Path(args.image).expanduser().resolve()
-    source_path = Path(args.source or args.image).expanduser().resolve()
+def resolve_work_items(args: argparse.Namespace) -> list[dict[str, str]]:
+    if args.suite_manifest_json:
+        try:
+            manifest = json.loads(args.suite_manifest_json)
+        except (TypeError, ValueError) as exc:
+            raise ValueError(f"Suite manifest is not valid JSON: {exc}") from exc
+        if manifest.get("schema_version") != 1:
+            raise ValueError("Suite manifest schema_version must be 1.")
+        raw_items = manifest.get("items")
+        if not isinstance(raw_items, list) or not raw_items:
+            raise ValueError("Suite manifest must contain at least one item.")
+        items: list[dict[str, str]] = []
+        required = ("id", "image", "source", "source_kind", "input_label", "prompt")
+        for index, raw in enumerate(raw_items, 1):
+            if not isinstance(raw, dict) or any(not raw.get(key) for key in required):
+                raise ValueError(f"Suite item {index} is missing a required field.")
+            if raw["source_kind"] not in ("image", "spreadsheet"):
+                raise ValueError(f"Suite item {index} has an invalid source_kind.")
+            items.append({key: str(raw[key]) for key in required})
+        return items
+
+    if not args.prompt:
+        raise ValueError("--prompt is required for a single input.")
+    return [
+        {
+            "id": "single-input",
+            "image": str(args.image),
+            "source": str(args.source or args.image),
+            "source_kind": args.source_kind,
+            "input_label": args.input_label,
+            "prompt": args.prompt,
+        }
+    ]
+
+
+def validated_paths(item: dict[str, str]) -> tuple[Path, Path]:
+    image_path = Path(item["image"]).expanduser().resolve()
+    source_path = Path(item["source"]).expanduser().resolve()
     if not image_path.is_file():
         raise FileNotFoundError(f"Image does not exist: {image_path}")
     if not source_path.is_file():
         raise FileNotFoundError(f"Source does not exist: {source_path}")
-    if not 1 <= args.runs <= 10:
-        raise ValueError("Runs must be between 1 and 10.")
-    if not 1 <= args.max_tokens <= 2048:
-        raise ValueError("Max tokens must be between 1 and 2048.")
+    return image_path, source_path
 
-    status("Loading MLX libraries…", 0.03, "Initialization")
-    import mlx
-    import mlx.core as mx
-    import mlx_vlm
-    from mlx_vlm import load, stream_generate
-    from mlx_vlm.prompt_utils import apply_chat_template
 
-    model_path = ensure_model_available(args.model)
-    status("Loading model weights into unified memory…", 0.54, "Model loading")
-    load_started = time.perf_counter()
-    model, processor = load(model_path)
-    mx.eval(model.parameters())
-    model_load_seconds = time.perf_counter() - load_started
-    emit(
-        "log",
-        message=f"Model loaded into unified memory in {model_load_seconds:.2f} seconds.",
+def item_progress(local_progress: float, index: int, count: int) -> float:
+    if count == 1:
+        return 0.58 + local_progress * 0.40
+    return 0.16 + ((index - 1 + local_progress) / count) * 0.83
+
+
+def benchmark_item(
+    args: argparse.Namespace,
+    item: dict[str, str],
+    index: int,
+    count: int,
+    model: Any,
+    processor: Any,
+    stream_generate: Any,
+    apply_chat_template: Any,
+    model_load_seconds: float,
+    mlx_version: str,
+    mlx_vlm_version: str,
+    system_payload: dict[str, Any],
+) -> dict[str, Any]:
+    image_path, source_path = validated_paths(item)
+    item_args = argparse.Namespace(
+        model=args.model,
+        prompt=item["prompt"],
+        source_kind=item["source_kind"],
+        runs=args.runs,
+        max_tokens=args.max_tokens,
+        warmup=args.warmup,
     )
 
+    def item_status(message: str, local: float, phase: str) -> None:
+        status(
+            message,
+            item_progress(local, index, count),
+            phase,
+            suite_index=index,
+            suite_count=count,
+        )
+
+    emit(
+        "suite_item_start",
+        index=index,
+        count=count,
+        sample_id=item["id"],
+        label=item["input_label"],
+        source_kind=item["source_kind"],
+    )
+    item_status("Preparing prompt and visual input…", 0.05, "Input preparation")
     formatted_prompt = apply_chat_template(
         processor,
         model.config,
-        args.prompt,
+        item["prompt"],
         num_images=1,
     )
 
@@ -456,36 +541,34 @@ def run() -> int:
 
     warmup_enabled = args.warmup == "true"
     if warmup_enabled:
-        status("Running warm-up pass…", 0.62, "Warm-up")
+        item_status("Running warm-up pass…", 0.18, "Warm-up")
         generate_once(min(8, args.max_tokens))
         emit("log", message="Warm-up pass completed.")
 
     measured_runs: list[dict[str, Any]] = []
-    for index in range(1, args.runs + 1):
-        base = 0.68 if warmup_enabled else 0.62
-        span = 0.27 if warmup_enabled else 0.33
-        status(
-            f"Running measured pass {index} of {args.runs}…",
-            base + span * ((index - 1) / args.runs),
+    base = 0.30 if warmup_enabled else 0.18
+    span = 0.60 if warmup_enabled else 0.72
+    for run_index in range(1, args.runs + 1):
+        item_status(
+            f"Running measured pass {run_index} of {args.runs}…",
+            base + span * ((run_index - 1) / args.runs),
             "Measured inference",
         )
         metrics = generate_once(args.max_tokens)
-        measured_runs.append({"index": index, **metrics})
+        measured_runs.append({"index": run_index, **metrics})
         emit(
             "log",
             message=(
-                f"Pass {index} complete — "
+                f"Pass {run_index} complete — "
                 f"{metrics['prompt_tokens_per_second']:.1f} prefill tok/s, "
                 f"{metrics['generation_tokens_per_second']:.1f} decode tok/s, "
                 f"{metrics['peak_memory_gb']:.2f} GB peak MLX memory."
             ),
         )
 
-    status("Finalizing benchmark report…", 0.97, "Finalizing")
-    mlx_version = version("mlx")
-    mlx_vlm_version = version("mlx-vlm")
+    item_status("Finalizing sample report…", 0.94, "Finalizing")
     score = build_score(
-        args,
+        item_args,
         image_path,
         source_path,
         measured_runs,
@@ -499,53 +582,134 @@ def run() -> int:
             f"Profile ID {score['profile_id']}."
         ),
     )
-    result = {
-        "schema_version": 3,
+    return {
+        "schema_version": 4,
         "timestamp": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "model_id": args.model,
-        "model_load_seconds": model_load_seconds,
+        "model_load_seconds": model_load_seconds if index == 1 else 0.0,
+        "model_load_reused": index > 1,
+        "suite_item_index": index if count > 1 else None,
+        "suite_item_count": count if count > 1 else None,
         "warmup_enabled": warmup_enabled,
         "requested_runs": args.runs,
         "max_tokens": args.max_tokens,
-        "prompt": args.prompt,
+        "prompt": item["prompt"],
         "image_path": str(image_path),
         "input": {
-            "kind": args.source_kind,
-            "label": args.input_label,
+            "kind": item["source_kind"],
+            "label": item["input_label"],
             "source_path": str(source_path),
             "preview_path": str(image_path),
             "source_sha256": sha256_file(source_path),
             "preview_sha256": sha256_file(image_path),
         },
-        "system": {
-            "chip": apple_chip_name(),
-            "macos": platform.mac_ver()[0],
-            "physical_memory_gb": os.sysconf("SC_PHYS_PAGES")
-            * os.sysconf("SC_PAGE_SIZE")
-            / (1024**3),
-            "python": platform.python_version(),
-            "mlx_version": mlx_version,
-            "mlx_vlm_version": mlx_vlm_version,
-        },
+        "system": system_payload,
         "averages": {
-            "duration_seconds": mean([item["duration_seconds"] for item in measured_runs]),
+            "duration_seconds": mean([run["duration_seconds"] for run in measured_runs]),
             "time_to_first_token_seconds": mean(
-                [item["time_to_first_token_seconds"] for item in measured_runs]
+                [run["time_to_first_token_seconds"] for run in measured_runs]
             ),
             "prompt_tokens_per_second": mean(
-                [item["prompt_tokens_per_second"] for item in measured_runs]
+                [run["prompt_tokens_per_second"] for run in measured_runs]
             ),
             "generation_tokens_per_second": mean(
-                [item["generation_tokens_per_second"] for item in measured_runs]
+                [run["generation_tokens_per_second"] for run in measured_runs]
             ),
             "peak_memory_gb": max(
-                (item["peak_memory_gb"] for item in measured_runs), default=0.0
+                (run["peak_memory_gb"] for run in measured_runs), default=0.0
             ),
         },
         "score": score,
         "runs": measured_runs,
     }
-    emit("result", payload=result)
+
+
+def run() -> int:
+    args = parse_args()
+    work_items = resolve_work_items(args)
+    if not 1 <= args.runs <= 10:
+        raise ValueError("Runs must be between 1 and 10.")
+    if not 1 <= args.max_tokens <= 2048:
+        raise ValueError("Max tokens must be between 1 and 2048.")
+    for item in work_items:
+        validated_paths(item)
+
+    status("Loading MLX libraries…", 0.03, "Initialization")
+    import mlx.core as mx
+    from mlx_vlm import load, stream_generate
+    from mlx_vlm.prompt_utils import apply_chat_template
+
+    suite_mode = len(work_items) > 1
+    model_path = ensure_model_available(args.model, suite_mode=suite_mode)
+    status(
+        "Loading model weights into unified memory…",
+        0.14 if suite_mode else 0.54,
+        "Model loading",
+    )
+    load_started = time.perf_counter()
+    model, processor = load(model_path)
+    mx.eval(model.parameters())
+    model_load_seconds = time.perf_counter() - load_started
+    emit(
+        "log",
+        message=f"Model loaded into unified memory in {model_load_seconds:.2f} seconds.",
+    )
+    mlx_version = version("mlx")
+    mlx_vlm_version = version("mlx-vlm")
+    system_payload = {
+        "chip": apple_chip_name(),
+        "macos": platform.mac_ver()[0],
+        "physical_memory_gb": os.sysconf("SC_PHYS_PAGES")
+        * os.sysconf("SC_PAGE_SIZE")
+        / (1024**3),
+        "python": platform.python_version(),
+        "mlx_version": mlx_version,
+        "mlx_vlm_version": mlx_vlm_version,
+    }
+    count = len(work_items)
+    if count > 1:
+        emit(
+            "log",
+            message=(
+                f"Persistent suite worker ready. The model will remain resident "
+                f"for all {count} samples."
+            ),
+        )
+
+    for index, item in enumerate(work_items, 1):
+        result = benchmark_item(
+            args,
+            item,
+            index,
+            count,
+            model,
+            processor,
+            stream_generate,
+            apply_chat_template,
+            model_load_seconds,
+            mlx_version,
+            mlx_vlm_version,
+            system_payload,
+        )
+        emit("result", payload=result, suite_index=index, suite_count=count)
+        if index < count:
+            mx.clear_cache()
+            emit(
+                "log",
+                message=(
+                    "Temporary MLX cache cleared; model weights remain loaded "
+                    f"for sample {index + 1}."
+                ),
+            )
+
+    if count > 1:
+        status("Standard Suite complete.", 1.0, "Complete")
+        emit(
+            "suite_complete",
+            sample_count=count,
+            model_load_count=1,
+            model_reuse_count=count - 1,
+        )
     return 0
 
 

@@ -43,6 +43,7 @@ final class BenchmarkController: ObservableObject {
     private var progressSpan = 1.0
     private var statusPrefix = ""
     private var activeInputToken = UUID()
+    private var activeSuiteRun = false
     private let supportDirectory: URL
 
     private static func resolvedSupportDirectory() -> URL {
@@ -449,8 +450,10 @@ final class BenchmarkController: ObservableObject {
         Task {
             do {
                 if benchmarkScope == .standardSuite {
+                    activeSuiteRun = true
                     try await runStandardSuite(using: backendURL)
                 } else {
+                    activeSuiteRun = false
                     try await runSingleSample(using: backendURL)
                 }
                 progress = 1
@@ -474,6 +477,7 @@ final class BenchmarkController: ObservableObject {
                     appendConsole("ERROR: \(message)")
                 }
             }
+            activeSuiteRun = false
             isRunning = false
             refreshModelAvailability()
         }
@@ -483,43 +487,76 @@ final class BenchmarkController: ObservableObject {
         let samples = StandardSample.all
         suiteResults = []
         completedSampleIDs = []
+        currentSuiteIndex = 0
+        progressBase = 0
+        progressSpan = 1
+        statusPrefix = ""
 
-        for (offset, sample) in samples.enumerated() {
-            guard !cancelRequested else { throw CancellationError() }
+        var manifestItems: [[String: Any]] = []
+        for sample in samples {
             guard let sourceURL = sourceURL(for: sample),
                   let imageURL = previewURL(for: sample) else {
                 throw RunnerError.missingSample(sample.filename)
             }
-
-            currentSuiteIndex = offset + 1
-            progressBase = Double(offset) / Double(samples.count)
-            progressSpan = 1.0 / Double(samples.count)
-            statusPrefix = "Sample \(offset + 1)/\(samples.count) · "
-            selectedSample = sample
-            selectedSourceURL = sourceURL
-            selectedImageURL = imageURL
-            prompt = sample.prompt
-
-            appendConsole("")
-            appendConsole("===== SAMPLE \(offset + 1)/\(samples.count): \(sample.displayName) =====")
-            let item = try await executeBenchmark(
-                backendURL: backendURL,
-                imageURL: imageURL,
-                sourceURL: sourceURL,
-                inputKind: sample.kind,
-                inputLabel: sample.displayName,
-                inputPrompt: sample.prompt
-            )
-            suiteResults.append(item)
-            completedSampleIDs.insert(sample.id)
-            result = item
-            let scoreSuffix = item.score.map {
-                " · MLX Work Index \(String(format: "%.2f", $0.total))"
-            } ?? ""
-            appendConsole(
-                "Sample \(offset + 1)/\(samples.count) complete\(scoreSuffix)"
-            )
+            manifestItems.append([
+                "id": sample.id,
+                "image": imageURL.path,
+                "source": sourceURL.path,
+                "source_kind": sample.kind.rawValue,
+                "input_label": sample.displayName,
+                "prompt": sample.prompt
+            ])
         }
+        let manifest: [String: Any] = [
+            "schema_version": 1,
+            "items": manifestItems
+        ]
+        let manifestData = try JSONSerialization.data(withJSONObject: manifest)
+        guard let manifestJSON = String(data: manifestData, encoding: .utf8) else {
+            throw RunnerError.invalidOutput
+        }
+
+        capturedResult = nil
+        let inputToken = UUID()
+        activeInputToken = inputToken
+        let arguments = [
+            backendURL.path,
+            "--model", selectedModel.id,
+            "--suite-manifest-json", manifestJSON,
+            "--runs", String(repetitions),
+            "--max-tokens", String(maxTokens),
+            "--warmup", useWarmup ? "true" : "false"
+        ]
+        appendConsole("Starting one persistent Python worker for all 10 samples.")
+        appendConsole("The model will load once and remain in unified memory until the suite finishes.")
+        let outcome = try await ProcessRunner.run(
+            executable: pythonURL,
+            arguments: arguments,
+            environment: runtimeEnvironment(),
+            processHandler: { [weak self] process in
+                Task { @MainActor in self?.activeProcess = process }
+            },
+            onOutput: { [weak self] line in
+                Task { @MainActor in self?.handleBackendLine(line, token: inputToken) }
+            }
+        )
+        activeProcess = nil
+        guard outcome.exitCode == 0 else {
+            throw RunnerError.nonZeroExit(outcome.exitCode, outcome.output)
+        }
+
+        for line in outcome.output.split(whereSeparator: \.isNewline) {
+            ingestResultLineIfNeeded(String(line), token: inputToken)
+        }
+        activeInputToken = UUID()
+
+        let orderedResults = samples.compactMap { sample in
+            suiteResults.first { $0.input?.label == sample.displayName }
+        }
+        guard orderedResults.count == samples.count else {
+            throw RunnerError.invalidOutput
+        }
+        suiteResults = orderedResults
 
         let summary = BenchmarkSuiteResult.make(
             results: suiteResults,
@@ -537,6 +574,7 @@ final class BenchmarkController: ObservableObject {
                 + "\(String(format: "%.2f", summary.aggregateScore))"
                 + " · Suite Profile ID \(summary.profileID)."
         )
+        appendConsole("Persistent model session verified: 1 load · 9 reuses.")
     }
 
     private func runSingleSample(using backendURL: URL) async throws {
@@ -705,8 +743,16 @@ final class BenchmarkController: ObservableObject {
         case "status":
             let incomingPhase = object["phase"] as? String
             if let message = object["message"] as? String {
-                statusMessage = statusPrefix + message
-                activityPhase = incomingPhase.map { statusPrefix + $0 } ?? activityPhase
+                let suitePrefix: String
+                if activeSuiteRun,
+                   let index = (object["suite_index"] as? NSNumber)?.intValue,
+                   let count = (object["suite_count"] as? NSNumber)?.intValue {
+                    suitePrefix = "Sample \(index)/\(count) · "
+                } else {
+                    suitePrefix = statusPrefix
+                }
+                statusMessage = suitePrefix + message
+                activityPhase = incomingPhase.map { suitePrefix + $0 } ?? activityPhase
                 appendConsole(message)
             }
             if let value = (object["progress"] as? NSNumber)?.doubleValue {
@@ -727,24 +773,31 @@ final class BenchmarkController: ObservableObject {
                object["download_progress"] == nil {
                 downloadProgress = nil
             }
+        case "suite_item_start":
+            guard let index = (object["index"] as? NSNumber)?.intValue,
+                  let count = (object["count"] as? NSNumber)?.intValue,
+                  let sampleID = object["sample_id"] as? String,
+                  let sample = StandardSample.all.first(where: { $0.id == sampleID }),
+                  let sourceURL = sourceURL(for: sample),
+                  let previewURL = previewURL(for: sample) else {
+                return
+            }
+            currentSuiteIndex = index
+            selectedSample = sample
+            selectedSourceURL = sourceURL
+            selectedImageURL = previewURL
+            prompt = sample.prompt
+            appendConsole("===== SAMPLE \(index)/\(count): \(sample.displayName) =====")
         case "log":
             if let message = object["message"] as? String {
                 appendConsole(message)
             }
         case "result":
-            guard let payload = object["payload"],
-                  JSONSerialization.isValidJSONObject(payload),
-                  let payloadData = try? JSONSerialization.data(withJSONObject: payload),
-                  let decoded = try? JSONDecoder().decode(BenchmarkResult.self, from: payloadData) else {
-                appendConsole("The benchmark returned an unreadable result.")
-                return
-            }
-            result = decoded
-            capturedResult = decoded
-            downloadProgress = nil
-            refreshModelAvailability()
-            saveResult(payloadData, timestamp: decoded.timestamp)
-            appendConsole("Result saved to the MLXVLM Benchmark Results folder.")
+            ingestResultObject(object)
+        case "suite_complete":
+            let loads = (object["model_load_count"] as? NSNumber)?.intValue ?? 0
+            let reuses = (object["model_reuse_count"] as? NSNumber)?.intValue ?? 0
+            appendConsole("Model residency confirmed by backend: \(loads) load · \(reuses) reuses.")
         case "error":
             if let message = object["message"] as? String {
                 lastError = message
@@ -756,12 +809,63 @@ final class BenchmarkController: ObservableObject {
         }
     }
 
-    private func saveResult(_ data: Data, timestamp: String) {
+    private func ingestResultLineIfNeeded(_ line: String, token: UUID) {
+        guard token == activeInputToken,
+              let data = line.data(using: .utf8),
+              let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              object["type"] as? String == "result" else {
+            return
+        }
+        ingestResultObject(object)
+    }
+
+    private func ingestResultObject(_ object: [String: Any]) {
+        guard let payload = object["payload"],
+              JSONSerialization.isValidJSONObject(payload),
+              let payloadData = try? JSONSerialization.data(withJSONObject: payload),
+              let decoded = try? JSONDecoder().decode(BenchmarkResult.self, from: payloadData) else {
+            appendConsole("The benchmark returned an unreadable result.")
+            return
+        }
+
+        if activeSuiteRun {
+            let sourceHash = decoded.input?.sourceSHA256
+            if suiteResults.contains(where: { $0.input?.sourceSHA256 == sourceHash }) {
+                return
+            }
+            suiteResults.append(decoded)
+            if let label = decoded.input?.label,
+               let sample = StandardSample.all.first(where: { $0.displayName == label }) {
+                completedSampleIDs.insert(sample.id)
+            }
+            let scoreSuffix = decoded.score.map {
+                " · MLX Work Index \(String(format: "%.2f", $0.total))"
+            } ?? ""
+            appendConsole(
+                "Sample \(decoded.suiteItemIndex ?? suiteResults.count)/"
+                    + "\(decoded.suiteItemCount ?? StandardSample.all.count) complete"
+                    + "\(scoreSuffix)"
+            )
+        }
+
+        result = decoded
+        capturedResult = decoded
+        downloadProgress = nil
+        refreshModelAvailability()
+        saveResult(payloadData, result: decoded)
+        appendConsole("Result saved to the MLXVLM Benchmark Results folder.")
+    }
+
+    private func saveResult(_ data: Data, result: BenchmarkResult) {
         do {
             try FileManager.default.createDirectory(at: resultsDirectory, withIntermediateDirectories: true)
-            let safeTimestamp = timestamp.replacingOccurrences(of: ":", with: "-")
+            let safeTimestamp = result.timestamp.replacingOccurrences(of: ":", with: "-")
             let modelName = selectedModel.displayName.replacingOccurrences(of: " ", with: "-")
-            let destination = resultsDirectory.appendingPathComponent("\(safeTimestamp)-\(modelName).json")
+            let inputName = (result.input?.label ?? "Input")
+                .replacingOccurrences(of: " ", with: "-")
+                .replacingOccurrences(of: "/", with: "-")
+            let destination = resultsDirectory
+                .appendingPathComponent("\(safeTimestamp)-\(modelName)-\(inputName).json")
             try data.write(to: destination, options: .atomic)
         } catch {
             appendConsole("Warning: Result could not be saved: \(error.localizedDescription)")

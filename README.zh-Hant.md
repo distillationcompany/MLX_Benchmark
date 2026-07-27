@@ -11,9 +11,17 @@ MLX-VLM Benchmark 是一款原生 SwiftUI 應用程式，用於比較不同 MLX
 即時進度、可檢查的模型輸出、可比較的 Profile ID、JSON 結果，以及可重現的
 標準測試套件。
 
+版本 1.6 使用一個持續運行的 Python worker 完成整個 Standard Suite。所選模型
+只會載入一次並保留在統一記憶體中，其後 9 個樣本直接重用；直至套件完成後才
+釋放。每個樣本仍然擁有各自的預熱、正式測量、評分、模型輸出和 JSON 結果。
+
 ## 下載
 
-[下載適用於 Apple Silicon Mac 的 MLX-VLM Benchmark 1.5](https://github.com/distillationcompany/MLX_Benchmark/releases/download/v1.5/MLX-VLM-Benchmark-1.5.dmg)
+[下載目前可用的預先構建 App（v1.5，適用於 Apple Silicon Mac）](https://github.com/distillationcompany/MLX_Benchmark/releases/download/v1.5/MLX-VLM-Benchmark-1.5.dmg)
+
+最新原始碼版本為 **v1.6**。在 v1.6 DMG 發佈之前，如需使用下文介紹的模型常駐
+Standard Suite，請從原始碼構建。現有 v1.5 DMG 會繼續作為上一版預先構建
+預覽提供。
 
 開啟 DMG，將 **MLX-VLM Benchmark** 拖入 **Applications**，然後從應用程式
 資料夾啟動。目前的第一階段預覽版使用 ad-hoc 簽署，但由於專案暫時沒有
@@ -193,7 +201,7 @@ Artifacts/MLX-VLM Benchmark.app
 產生的磁碟映像位於：
 
 ```text
-Artifacts/MLX-VLM-Benchmark-1.5.dmg
+Artifacts/MLX-VLM-Benchmark-1.6.dmg
 ```
 
 預設構建只使用適合本地測試的 ad-hoc 簽署。透過互聯網公開發佈時，仍需要
@@ -258,6 +266,11 @@ git ls-files
 每個樣本會報告模型載入時間、Prefill 吞吐、Decode 吞吐、首個 Token 時間、
 總測試時間、MLX 峰值記憶體和 MLX Work Index 1.1。結果頁面亦會原樣保留模型
 解讀，方便用戶檢查證據；這些解讀不會被視為已經驗證的事實。
+
+在 v1.6 中，整個套件只使用一個 Python 程序。第一個結果記錄真實的模型載入
+時間，第 2–10 個樣本則會為常駐權重顯示 **Reused**。套件 JSON 使用 schema 2，
+並記錄 1 次模型載入和 9 次模型重用。由於執行協議會改變 Suite Profile ID，
+只有顯示相同 Profile ID 的裝置結果才應互相比較。
 
 結果和模型均存放在儲存庫之外：
 

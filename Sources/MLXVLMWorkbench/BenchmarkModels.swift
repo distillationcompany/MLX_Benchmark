@@ -322,6 +322,9 @@ struct BenchmarkResult: Codable {
     let timestamp: String
     let modelID: String
     let modelLoadSeconds: Double
+    let modelLoadReused: Bool?
+    let suiteItemIndex: Int?
+    let suiteItemCount: Int?
     let warmupEnabled: Bool
     let requestedRuns: Int
     let maxTokens: Int
@@ -422,6 +425,9 @@ struct BenchmarkResult: Codable {
         case timestamp
         case modelID = "model_id"
         case modelLoadSeconds = "model_load_seconds"
+        case modelLoadReused = "model_load_reused"
+        case suiteItemIndex = "suite_item_index"
+        case suiteItemCount = "suite_item_count"
         case warmupEnabled = "warmup_enabled"
         case requestedRuns = "requested_runs"
         case maxTokens = "max_tokens"
@@ -446,6 +452,9 @@ struct BenchmarkSuiteResult: Codable {
     let sampleCount: Int
     let totalMeasuredPasses: Int
     let totalElapsedSeconds: Double
+    let persistentModelSession: Bool
+    let modelLoadCount: Int
+    let modelReuseCount: Int
     let leaderboardEligible: Bool
     let comparisonNote: String
     let results: [BenchmarkResult]
@@ -461,6 +470,9 @@ struct BenchmarkSuiteResult: Codable {
         case sampleCount = "sample_count"
         case totalMeasuredPasses = "total_measured_passes"
         case totalElapsedSeconds = "total_elapsed_seconds"
+        case persistentModelSession = "persistent_model_session"
+        case modelLoadCount = "model_load_count"
+        case modelReuseCount = "model_reuse_count"
         case leaderboardEligible = "leaderboard_eligible"
         case comparisonNote = "comparison_note"
         case results
@@ -482,8 +494,18 @@ struct BenchmarkSuiteResult: Codable {
         let spreadsheetScores = scoredResults.compactMap {
             $0.0.input?.kind == .spreadsheet ? $0.1 : nil
         }
+        let persistentModelSession = results.count == StandardSample.all.count
+            && results.first?.modelLoadReused == false
+            && results.dropFirst().allSatisfy { $0.modelLoadReused == true }
+        let modelLoadCount = persistentModelSession
+            ? 1
+            : results.filter { $0.modelLoadSeconds > 0 }.count
+        let modelReuseCount = persistentModelSession ? max(results.count - 1, 0) : 0
         let componentProfiles = results.compactMap(\.score?.profileID).joined(separator: "|")
-        let profileMaterial = "suite-1.0|\(modelID)|\(componentProfiles)"
+        let suiteProtocol = persistentModelSession
+            ? "suite-1.1-persistent-model"
+            : "suite-1.0-multi-process"
+        let profileMaterial = "\(suiteProtocol)|\(modelID)|\(componentProfiles)"
         let digest = SHA256.hash(data: Data(profileMaterial.utf8))
         let profileID = digest.prefix(8).map { String(format: "%02x", $0) }.joined()
         let elapsed = results.reduce(0.0) { partial, result in
@@ -493,7 +515,7 @@ struct BenchmarkSuiteResult: Codable {
         }
 
         return BenchmarkSuiteResult(
-            schemaVersion: 1,
+            schemaVersion: 2,
             timestamp: timestamp,
             modelID: modelID,
             profileID: profileID,
@@ -503,11 +525,15 @@ struct BenchmarkSuiteResult: Codable {
             sampleCount: results.count,
             totalMeasuredPasses: results.reduce(0) { $0 + $1.requestedRuns },
             totalElapsedSeconds: elapsed,
+            persistentModelSession: persistentModelSession,
+            modelLoadCount: modelLoadCount,
+            modelReuseCount: modelReuseCount,
             leaderboardEligible: results.count == StandardSample.all.count
                 && results.allSatisfy { $0.score?.leaderboardEligible == true },
             comparisonNote: (
                 "Compare devices only when the Suite Profile ID matches. "
-                    + "The suite score is the arithmetic mean of all 10 fixed sample scores."
+                    + "The suite score is the arithmetic mean of all 10 fixed sample scores. "
+                    + "Version 1.6 uses one persistent model load for the complete suite."
             ),
             results: results
         )

@@ -54,7 +54,7 @@ struct ContentView: View {
                 Text("MLX-VLM BENCHMARK")
                     .font(.system(size: 17, weight: .bold, design: .rounded))
                     .tracking(0.8)
-                Text("Apple Silicon Performance Lab · Version 1.5")
+                Text("Apple Silicon Performance Lab · Version 1.6")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
@@ -749,7 +749,12 @@ struct ContentView: View {
             }
 
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: 3), spacing: 12) {
-                metricCard("MODEL LOAD", value: format(result.modelLoadSeconds), unit: "seconds", icon: "arrow.down.to.line")
+                metricCard(
+                    "MODEL LOAD",
+                    value: result.modelLoadReused == true ? "Reused" : format(result.modelLoadSeconds),
+                    unit: result.modelLoadReused == true ? "resident weights" : "seconds",
+                    icon: "arrow.down.to.line"
+                )
                 metricCard("PREFILL", value: format(result.averages.promptTokensPerSecond), unit: "tokens / sec", icon: "forward.fill")
                 metricCard("DECODE", value: format(result.averages.generationTokensPerSecond), unit: "tokens / sec", icon: "text.cursor")
                 metricCard("TTFT", value: format(result.averages.timeToFirstTokenSeconds), unit: "seconds", icon: "timer")
@@ -835,6 +840,17 @@ struct ContentView: View {
                     .textSelection(.enabled)
             }
             .font(.caption.weight(.semibold))
+
+            Label(
+                suite.persistentModelSession
+                    ? "Persistent model session · \(suite.modelLoadCount) load · \(suite.modelReuseCount) reuses"
+                    : "Model residency could not be verified",
+                systemImage: suite.persistentModelSession
+                    ? "memorychip.fill"
+                    : "exclamationmark.triangle.fill"
+            )
+            .font(.caption.weight(.semibold))
+            .foregroundStyle(suite.persistentModelSession ? .green : .orange)
 
             Text("SELECT A SAMPLE TO INSPECT WHAT MLX EXTRACTED")
                 .font(.system(size: 9, weight: .bold))
